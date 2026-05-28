@@ -135,7 +135,47 @@ Once a feature is implemented and you have accepted it, I update the docs before
 
 > Maintained by me. I update this after every accepted feature.
 
-- **Implemented:** _nothing yet_
-- **In progress:** _nothing yet_
-- **Key decisions:** _none yet_
-- **Notes for the next session:** _none yet_
+- **Implemented:**
+  - `catalog.py` — `carregar(path)` + `buscar_por_titulo(produtos, titulo)`; `Produto` é frozen dataclass.
+  - `prompt_builder.py` — `montar(produto, mensagens_cliente)` → `PromptGemini`. System instruction
+    em português, fixa o papel de vendedor e tem guardrail explícito contra inventar preço/tamanho.
+  - `reply_policy.py` — `EstadoConversa`, `LIMITE_RESPOSTAS_BOT = 3`, `deve_responder`,
+    `marcar_resposta_enviada` (imutável).
+  - `state_store.py` — `StateStore` em SQLite com tabelas `conversas` (upsert por thread_id) e
+    `mensagens_bot` (ids das mensagens que o bot enviou, para detectar takeover).
+  - `gemini_client.py` — `GeradorDeResposta` Protocol + `GeminiResposta` testável (recebe callable
+    de geração) + factory `criar_via_google_genai` para wiring real. Default model `gemini-2.5-flash`.
+  - `messenger_io.py` — `MessengerIO` Protocol + dataclasses `Thread`, `MensagemRecebida`.
+  - `orchestrator.py` — `Orchestrator.passo()` costura tudo: match catálogo, política, detecção
+    de takeover, prompt → gerador → enviar → registrar id no store.
+  - `tests/fakes/messenger.py` — `FakeMessengerIO` para E2E.
+  - Suíte: 41 testes (unit + e2e), 1 skip (gemini real opt-in). `ruff` + `mypy strict` limpos.
+
+- **In progress:** _nada_ — Fatia 7 fechou o ciclo do plano original.
+
+- **Key decisions:**
+  - Stack: Python 3.11+, gerenciado por `uv`. Pacote em `src/maicernaria`.
+  - Integração com Marketplace via Playwright + Messenger web logado (perfil persistente). Foi
+    descartada a Messenger Platform API porque Marketplace pessoal não passa pela Página.
+  - Catálogo é um JSON local; match por `titulo` exato com o card do anúncio na thread.
+  - Limite duro de 3 respostas por thread, definido pelo usuário.
+  - Takeover detectado por última mensagem do lado vendedor não estar registrada como enviada
+    pelo bot (palavra-chave inicial = qualquer envio manual seu).
+  - `PlaywrightMessenger` real **não foi escrito** de propósito: sem o DOM do Messenger em mãos,
+    qualquer fixture HTML seria circular. Decisão alinhada com o usuário em 2026-05-28.
+  - Branches em pilha, sem merges automáticos em `main` (`main` está em `feat/catalog` por uma
+    decisão anterior; daqui pra frente nada é fast-forward sem aprovação).
+
+- **Notes for the next session:**
+  - Próxima sessão de calibração: abrir o Messenger web logado e mapear seletores para
+    (a) listar threads não-lidas com nome do anúncio no topo, (b) ler histórico de mensagens
+    da thread distinguindo lado do cliente x lado do vendedor + id estável da mensagem,
+    (c) digitar e enviar texto + capturar id da mensagem enviada. Isso vira `PlaywrightMessenger`
+    implementando `MessengerIO`.
+  - Depois disso falta o entry-point/CLI: um loop que chama `orchestrator.passo()` com delay
+    aleatório + limite diário global + modo dry-run (mitigações de risco listadas no plano).
+  - Plano completo do projeto em `/home/antonio/.claude/plans/vamos-planejar-esse-projeto-cuddly-spark.md`.
+  - Branches encadeadas: `feat/catalog` → `feat/prompt-builder` → `feat/reply-policy` →
+    `feat/state-store` → `feat/gemini-client` → `feat/messenger-io` → `feat/orchestrator` →
+    `docs/initial-state`. Decidir como integrar em `main` (PR único, sequência de PRs, ou
+    rebase).
