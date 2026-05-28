@@ -24,6 +24,13 @@ class FakeMessengerIO:
             raise KeyError(thread_id)
         self._anexar(thread_id, MensagemRecebida(mensagem_id, texto, eh_do_vendedor=False))
 
+    def adicionar_mensagem_do_vendedor_manualmente(
+        self, thread_id: str, texto: str, mensagem_id: str
+    ) -> None:
+        if thread_id not in self._threads:
+            raise KeyError(thread_id)
+        self._anexar(thread_id, MensagemRecebida(mensagem_id, texto, eh_do_vendedor=True))
+
     def _anexar(self, thread_id: str, mensagem: MensagemRecebida) -> None:
         antiga = self._threads[thread_id]
         self._threads[thread_id] = dataclasses.replace(
